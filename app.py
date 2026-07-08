@@ -11,7 +11,13 @@ from models import db, User, MoodEntry, Symptom
 from symptoms_db import seed_symptoms, CATEGORY_LABELS
 
 app = Flask(__name__)
-app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///mood_tracker.db"
+
+# Use DATABASE_URL (Postgres, e.g. from Supabase/Neon) if set, otherwise local SQLite.
+# Render/Heroku-style URLs sometimes use "postgres://" — SQLAlchemy needs "postgresql://".
+database_url = os.environ.get("DATABASE_URL", "sqlite:///mood_tracker.db")
+if database_url.startswith("postgres://"):
+    database_url = database_url.replace("postgres://", "postgresql://", 1)
+app.config["SQLALCHEMY_DATABASE_URI"] = database_url
 app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 # In production, set SECRET_KEY via an environment variable — never commit a real one.
 app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "dev-only-insecure-key-change-me")
