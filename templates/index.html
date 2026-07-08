@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Mood & Symptom Tracker</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+    <style>
+        body { font-family: -apple-system, Arial, sans-serif; max-width: 900px; margin: 40px auto; padding: 0 20px; background: #f7f7f9; color: #222; }
+        h1 { font-size: 1.6rem; }
+        .card { background: #fff; border-radius: 10px; padding: 24px; margin-bottom: 24px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+        label { display: block; margin-top: 12px; font-size: 0.9rem; font-weight: 600; }
+        input[type="date"], input[type="number"], textarea { width: 100%; padding: 8px; margin-top: 4px; border: 1px solid #ddd; border-radius: 6px; box-sizing: border-box; }
+        .symptoms { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+        .symptoms label { display: flex; align-items: center; gap: 4px; font-weight: 400; background: #f0f0f3; padding: 6px 10px; border-radius: 20px; font-size: 0.85rem; }
+        .symptoms input { width: auto; margin: 0; }
+        button { margin-top: 16px; background: #4b3f72; color: #fff; border: none; padding: 10px 20px; border-radius: 6px; cursor: pointer; font-size: 0.95rem; }
+        button:hover { background: #3a2f5c; }
+        table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+        th, td { text-align: left; padding: 8px; border-bottom: 1px solid #eee; font-size: 0.9rem; }
+        .del-btn { background: #c0392b; padding: 4px 10px; font-size: 0.8rem; }
+        .del-btn:hover { background: #96281b; }
+    </style>
+</head>
+<body>
+    <h1>Трекер настроения и симптомов</h1>
+
+    <div class="card">
+        <h2>Новая запись</h2>
+        <form method="POST" action="{{ url_for('add_entry') }}">
+            <label>Дата</label>
+            <input type="date" name="entry_date" value="{{ today }}" required>
+
+            <label>Настроение (1 — очень низкое, 10 — очень высокое)</label>
+            <input type="number" name="mood_score" min="1" max="10" value="5" required>
+
+            <label>Энергия (1 — истощение, 10 — гиперактивность)</label>
+            <input type="number" name="energy_score" min="1" max="10" value="5" required>
+
+            <label>Часы сна</label>
+            <input type="number" step="0.5" name="sleep_hours" min="0" max="24">
+
+            <label>Симптомы</label>
+            <div class="symptoms">
+                {% for s in symptom_options %}
+                <label><input type="checkbox" name="symptoms" value="{{ s }}"> {{ s.replace('_', ' ') }}</label>
+                {% endfor %}
+            </div>
+
+            <label>Заметка</label>
+            <textarea name="note" rows="3" placeholder="Что-то важное о сегодняшнем дне..."></textarea>
+
+            <button type="submit">Сохранить</button>
+        </form>
+    </div>
+
+    <div class="card">
+        <h2>Динамика</h2>
+        <canvas id="moodChart" height="100"></canvas>
+    </div>
+
+    <div class="card">
+        <h2>История (последние 30 записей)</h2>
+        <table>
+            <tr><th>Дата</th><th>Настроение</th><th>Энергия</th><th>Сон</th><th>Симптомы</th><th>Заметка</th><th></th></tr>
+            {% for e in entries %}
+            <tr>
+                <td>{{ e.entry_date }}</td>
+                <td>{{ e.mood_score }}</td>
+                <td>{{ e.energy_score }}</td>
+                <td>{{ e.sleep_hours or '—' }}</td>
+                <td>{{ e.symptoms }}</td>
+                <td>{{ e.note }}</td>
+                <td>
+                    <form method="POST" action="{{ url_for('delete_entry', entry_id=e.id) }}" style="margin:0;">
+                        <button type="submit" class="del-btn">Удалить</button>
+                    </form>
+                </td>
+            </tr>
+            {% endfor %}
+        </table>
+    </div>
+
+    <script>
+        fetch("{{ url_for('api_entries') }}")
+            .then(r => r.json())
+            .then(data => {
+                const entries = data.entries;
+                const ctx = document.getElementById('moodChart').getContext('2d');
+                new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: entries.map(e => e.entry_date),
+                        datasets: [
+                            { label: 'Настроение', data: entries.map(e => e.mood_score), borderColor: '#4b3f72', tension: 0.3 },
+                            { label: 'Энергия', data: entries.map(e => e.energy_score), borderColor: '#e67e22', tension: 0.3 }
+                        ]
+                    },
+                    options: { scales: { y: { min: 0, max: 10 } } }
+                });
+            });
+    </script>
+</body>
+</html>
