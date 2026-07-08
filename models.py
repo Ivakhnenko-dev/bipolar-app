@@ -1,4 +1,6 @@
 from flask_sqlalchemy import SQLAlchemy
+from flask_login import UserMixin
+from werkzeug.security import generate_password_hash, check_password_hash
 
 db = SQLAlchemy()
 
@@ -8,6 +10,23 @@ entry_symptoms = db.Table(
     db.Column("entry_id", db.Integer, db.ForeignKey("mood_entries.id"), primary_key=True),
     db.Column("symptom_id", db.Integer, db.ForeignKey("symptoms.id"), primary_key=True),
 )
+
+
+class User(UserMixin, db.Model):
+    __tablename__ = "users"
+
+    id = db.Column(db.Integer, primary_key=True)
+    email = db.Column(db.String(255), unique=True, nullable=False)
+    password_hash = db.Column(db.String(255), nullable=False)
+    created_at = db.Column(db.DateTime, server_default=db.func.now())
+
+    entries = db.relationship("MoodEntry", backref="user", cascade="all, delete-orphan")
+
+    def set_password(self, password):
+        self.password_hash = generate_password_hash(password)
+
+    def check_password(self, password):
+        return check_password_hash(self.password_hash, password)
 
 
 class Symptom(db.Model):
@@ -36,6 +55,7 @@ class MoodEntry(db.Model):
     __tablename__ = "mood_entries"
 
     id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
     entry_date = db.Column(db.Date, nullable=False, default=db.func.current_date())
     mood_score = db.Column(db.Integer, nullable=False)  # 1-10 scale
     energy_score = db.Column(db.Integer, nullable=False)  # 1-10 scale

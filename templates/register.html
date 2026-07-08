@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Регистрация — Mood Tracker</title>
+    <style>
+        body { font-family: -apple-system, Arial, sans-serif; max-width: 400px; margin: 80px auto; padding: 0 20px; background: #f7f7f9; color: #222; }
+        .card { background: #fff; border-radius: 10px; padding: 28px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+        h1 { font-size: 1.4rem; margin-top: 0; }
+        label { display: block; margin-top: 12px; font-size: 0.9rem; font-weight: 600; }
+        input { width: 100%; padding: 8px; margin-top: 4px; border: 1px solid #ddd; border-radius: 6px; box-sizing: border-box; }
+        button { margin-top: 20px; width: 100%; background: #4b3f72; color: #fff; border: none; padding: 10px; border-radius: 6px; cursor: pointer; font-size: 0.95rem; }
+        button:hover { background: #3a2f5c; }
+        .flash { background: #fdecea; color: #a33; padding: 10px 14px; border-radius: 6px; margin-bottom: 14px; font-size: 0.88rem; }
+        .switch { text-align: center; margin-top: 16px; font-size: 0.88rem; }
+        a { color: #4b3f72; }
+        .hint { font-size: 0.78rem; color: #888; margin-top: 4px; }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <h1>Регистрация</h1>
+        {% with messages = get_flashed_messages() %}
+            {% for m in messages %}
+            <div class="flash">{{ m }}</div>
+            {% endfor %}
+        {% endwith %}
+        <form method="POST">
+            <label>Email</label>
+            <input type="email" name="email" required autofocus>
+            <label>Пароль</label>
+            <input type="password" name="password" required minlength="8">
+            <div class="hint">Минимум 8 символов</div>
+            <label>Повторите пароль</label>
+            <input type="password" name="confirm_password" required minlength="8">
+            <button type="submit">Создать аккаунт</button>
+        </form>
+        <div class="switch">Уже есть аккаунт? <a href="{{ url_for('login') }}">Войти</a></div>
+    </div>
+</body>
+</html>
