@@ -73,7 +73,29 @@
     </div>
 
     <div class="card">
-        <h2>История (последние 30 записей)</h2>
+        <h2>Профиль симптомов по категориям</h2>
+        <canvas id="radarChart" height="220"></canvas>
+    </div>
+
+    <div class="card">
+        <h2>История</h2>
+        <form method="GET" action="{{ url_for('index') }}" style="display:flex; gap:12px; align-items:flex-end; flex-wrap:wrap;">
+            <div>
+                <label style="margin-top:0;">С даты</label>
+                <input type="date" name="start_date" value="{{ start_date }}">
+            </div>
+            <div>
+                <label style="margin-top:0;">По дату</label>
+                <input type="date" name="end_date" value="{{ end_date }}">
+            </div>
+            <button type="submit">Применить фильтр</button>
+            <a href="{{ url_for('export_csv', start_date=start_date, end_date=end_date) }}">
+                <button type="button">Экспорт в CSV</button>
+            </a>
+            {% if start_date or end_date %}
+            <a href="{{ url_for('index') }}"><button type="button">Сбросить</button></a>
+            {% endif %}
+        </form>
         <table>
             <tr><th>Дата</th><th>Настроение</th><th>Энергия</th><th>Сон</th><th>Симптомы</th><th>Заметка</th><th></th></tr>
             {% for e in entries %}
@@ -110,6 +132,28 @@
                         ]
                     },
                     options: { scales: { y: { min: 0, max: 10 } } }
+                });
+            });
+
+        fetch("{{ url_for('api_symptom_frequency') }}")
+            .then(r => r.json())
+            .then(data => {
+                const ctx = document.getElementById('radarChart').getContext('2d');
+                new Chart(ctx, {
+                    type: 'radar',
+                    data: {
+                        labels: data.labels,
+                        datasets: [{
+                            label: 'Частота симптомов по категориям',
+                            data: data.counts,
+                            backgroundColor: 'rgba(75, 63, 114, 0.2)',
+                            borderColor: '#4b3f72',
+                            pointBackgroundColor: '#4b3f72'
+                        }]
+                    },
+                    options: {
+                        scales: { r: { beginAtZero: true, ticks: { stepSize: 1 } } }
+                    }
                 });
             });
     </script>

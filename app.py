@@ -1,6 +1,8 @@
+import csv
+import io
 from datetime import datetime, date
 from collections import defaultdict
-from flask import Flask, render_template, request, redirect, url_for
+from flask import Flask, render_template, request, redirect, url_for, Response
 from models import db, MoodEntry, Symptom
 from symptoms_db import seed_symptoms, CATEGORY_LABELS
 
@@ -27,12 +29,26 @@ def get_symptoms_by_category():
 
 @app.route("/", methods=["GET"])
 def index():
-    entries = MoodEntry.query.order_by(MoodEntry.entry_date.desc()).limit(30).all()
+    start_date = request.args.get("start_date")
+    end_date = request.args.get("end_date")
+
+    query = MoodEntry.query
+    if start_date:
+        query = query.filter(MoodEntry.entry_date >= datetime.strptime(start_date, "%Y-%m-%d").date())
+    if end_date:
+        query = query.filter(MoodEntry.entry_date <= datetime.strptime(end_date, "%Y-%m-%d").date())
+
+    limit = None if (start_date or end_date) else 30
+    query = query.order_by(MoodEntry.entry_date.desc())
+    entries = query.limit(limit).all() if limit else query.all()
+
     return render_template(
         "index.html",
         entries=entries,
         symptom_groups=get_symptoms_by_category(),
         today=date.today().isoformat(),
+        start_date=start_date or "",
+        end_date=end_date or "",
     )
 
 
@@ -86,18 +102,51 @@ def api_symptoms():
 def api_symptom_frequency():
     """
     Count how often each category appeared across logged entries.
-    Descriptive only — not a diagnostic score.
+    Descriptive only — not a diagnostic score. Includes all categories
+    (zero-filled) so the radar chart always has a full set of axes.
     """
     entries = MoodEntry.query.all()
-    counts = defaultdict(int)
+    counts = {cat: 0 for cat in CATEGORY_LABELS}
     for e in entries:
         for s in e.symptom_list:
-            counts[s.category] += 1
+            counts[s.category] = counts.get(s.category, 0) + 1
     return {
-        "category_counts": {
-            CATEGORY_LABELS.get(cat, cat): count for cat, count in counts.items()
-        }
+        "labels": [CATEGORY_LABELS[cat] for cat in CATEGORY_LABELS],
+        "counts": [counts[cat] for cat in CATEGORY_LABELS],
     }
+
+
+@app.route("/export/csv", methods=["GET"])
+def export_csv():
+    start_date = request.args.get("start_date")
+    end_date = request.args.get("end_date")
+
+    query = MoodEntry.query
+    if start_date:
+        query = query.filter(MoodEntry.entry_date >= datetime.strptime(start_date, "%Y-%m-%d").date())
+    if end_date:
+        query = query.filter(MoodEntry.entry_date <= datetime.strptime(end_date, "%Y-%m-%d").date())
+    entries = query.order_by(MoodEntry.entry_date.asc()).all()
+
+    buffer = io.StringIO()
+    writer = csv.writer(buffer)
+    writer.writerow(["date", "mood_score", "energy_score", "sleep_hours", "symptoms", "note"])
+    for e in entries:
+        writer.writerow([
+            e.entry_date.isoformat(),
+            e.mood_score,
+            e.energy_score,
+            e.sleep_hours if e.sleep_hours is not None else "",
+            "; ".join(s.name for s in e.symptom_list),
+            (e.note or "").replace("\n", " "),
+        ])
+
+    filename = f"mood_tracker_export_{date.today().isoformat()}.csv"
+    return Response(
+        buffer.getvalue(),
+        mimetype="text/csv",
+        headers={"Content-Disposition": f"attachment; filename={filename}"},
+    )
 
 
 if __name__ == "__main__":
